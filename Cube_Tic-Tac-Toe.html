@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cube Tic-Tac-Toe</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+
+  :root {
+    --blue:          #44aaff;
+    --blue-rgb:      68, 170, 255;
+    --red:           #ff4444;
+    --red-rgb:       255, 68, 68;
+    --gold:          rgba(255, 215, 40, 0.95);
+    --gold-glow:     rgba(255, 215, 40, 0.85);
+    --gold-fill-0:   rgba(255, 215, 40, 0.38);
+    --gold-fill-1:   rgba(255, 215, 40, 0.1);
+    --border-idle:   rgba(55, 70, 105, 0.55);
+    --bg-panel:      rgba(8, 10, 20, 0.95);
+    --bg-overlay:    rgba(0, 0, 0, 0.88);
+    --text-dim:      rgba(255, 255, 255, 0.45);
+    --text-mid:      rgba(255, 255, 255, 0.55);
+    --text-faint:    rgba(255, 255, 255, 0.35);
+    --border-panel:  rgba(255, 255, 255, 0.15);
+    --border-btn:    rgba(255, 255, 255, 0.35);
+    --cell-taken-1:  rgba(68, 170, 255, 0.14);
+    --cell-taken-2:  rgba(255, 68, 68, 0.14);
+    --cell-hover-1:  rgba(68, 170, 255, 0.3);
+    --cell-hover-2:  rgba(255, 68, 68, 0.3);
+    --win-tint-1:    rgba(68, 170, 255, 0.4);
+    --win-tint-2:    rgba(255, 68, 68, 0.4);
+    --win-border-1:  rgba(68, 170, 255, 0.5);
+    --win-border-2:  rgba(255, 68, 68, 0.5);
+    --glow-default:  inset 0 0 140px rgba(68, 170, 255, 0.38),
+                     inset 0 0 70px  rgba(68, 170, 255, 0.25);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #000;
+    font-family: 'Share Tech Mono', monospace;
+    overflow: hidden;
+    height: 100vh;
+    user-select: none;
+  }
+
+  canvas {
+    display: block;
+    cursor: grab;
+  }
+  canvas.dragging { cursor: grabbing; }
+
+  #edge-glow {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 100;
+    transition: box-shadow 0.6s ease;
+    box-shadow: var(--glow-default);
+  }
+
+  #ui {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 100px;
+    z-index: 50;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.88), transparent);
+    pointer-events: none;
+  }
+
+  #title {
+    position: absolute;
+    top: 8px; left: 14px;
+    font-family: 'Orbitron', monospace;
+    font-size: 0.55rem;
+    font-weight: 900;
+    letter-spacing: 3px;
+    color: var(--text-dim);
+    text-shadow: 0 0 10px rgba(255,255,255,0.2);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  #scores-wrap {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    pointer-events: auto;
+  }
+
+  #scores { display: flex; gap: 16px; align-items: center; }
+
+  .score-box {
+    text-align: center;
+    padding: 5px 18px;
+    border-radius: 4px;
+    border: 1px solid;
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    min-width: 90px;
+  }
+  .score-box.blue { border-color: var(--blue); color: var(--blue); background: rgba(var(--blue-rgb), 0.07); }
+  .score-box.red  { border-color: var(--red);  color: var(--red);  background: rgba(var(--red-rgb),  0.07); }
+  .score-val { font-size: 1.5rem; font-weight: bold; font-family: 'Orbitron', monospace; }
+
+  #turn-ind {
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    padding: 5px 18px;
+    border-radius: 4px;
+    border: 1px solid;
+    text-transform: uppercase;
+    text-align: center;
+    min-width: 90px;
+  }
+
+  #status-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    text-align: center;
+    padding: 14px;
+    font-size: 0.75rem;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    background: linear-gradient(to top, rgba(0,0,0,0.8), transparent);
+    z-index: 50;
+  }
+
+  #win-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--bg-overlay);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    flex-direction: column;
+    gap: 18px;
+  }
+  #win-overlay.show { display: flex; }
+
+  #win-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 2.8rem;
+    font-weight: 900;
+    letter-spacing: 8px;
+    text-shadow: 0 0 50px currentColor;
+  }
+  #win-sub  { color: var(--text-mid);   letter-spacing: 3px; font-size: 0.85rem; }
+  #win-sub2 { color: var(--text-faint); letter-spacing: 2px; font-size: 0.75rem; }
+
+  #restart-btn {
+    margin-top: 8px;
+    padding: 12px 34px;
+    background: transparent;
+    border: 1px solid var(--border-btn);
+    color: white;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.85rem;
+    letter-spacing: 3px;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all 0.3s;
+    text-transform: uppercase;
+  }
+  #restart-btn:hover {
+    background: rgba(255,255,255,0.08);
+    border-color: white;
+    box-shadow: 0 0 24px rgba(255,255,255,0.25);
+  }
+
+  #opts-btn {
+    position: fixed;
+    bottom: 18px; right: 20px;
+    z-index: 60;
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.2);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s;
+    color: rgba(255,255,255,0.55);
+  }
+  #opts-btn:hover {
+    background: rgba(255,255,255,0.14);
+    border-color: rgba(255,255,255,0.5);
+    color: #fff;
+    box-shadow: 0 0 16px rgba(255,255,255,0.2);
+  }
+  #opts-btn svg { width: 16px; height: 16px; }
+
+  #opts-panel {
+    position: fixed;
+    bottom: 64px; right: 16px;
+    z-index: 60;
+    background: var(--bg-panel);
+    border: 1px solid var(--border-panel);
+    border-radius: 8px;
+    padding: 14px 18px;
+    min-width: 210px;
+    box-shadow: 0 0 30px rgba(0,0,0,0.6);
+    display: none;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 0.72rem;
+    letter-spacing: 2px;
+    color: rgba(255,255,255,0.6);
+  }
+  #opts-panel.open { display: flex; }
+
+  .opt-row   { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .opt-label { text-transform: uppercase; }
+  .opt-title { color: var(--text-faint); font-size: 0.65rem; letter-spacing: 3px; text-transform: uppercase; }
+  .opt-divider { border: none; border-top: 1px solid rgba(255,255,255,0.08); margin: 0; }
+
+  .toggle { position: relative; width: 36px; height: 20px; cursor: pointer; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-track {
+    position: absolute; inset: 0;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.2);
+    transition: all 0.3s;
+  }
+  .toggle input:checked + .toggle-track {
+    background: rgba(68,170,255,0.5);
+    border-color: var(--blue);
+    box-shadow: 0 0 10px rgba(68,170,255,0.4);
+  }
+  .toggle-thumb {
+    position: absolute;
+    top: 2px; left: 2px;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.3s;
+    box-shadow: 0 0 6px rgba(0,0,0,0.4);
+  }
+  .toggle input:checked ~ .toggle-thumb { transform: translateX(16px); }
+
+  .opt-reset-btn {
+    width: 100%;
+    padding: 8px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: rgba(255,255,255,0.7);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    cursor: pointer;
+    border-radius: 4px;
+    text-transform: uppercase;
+    transition: all 0.3s;
+  }
+  .opt-reset-btn:hover {
+    background: rgba(255,100,100,0.15);
+    border-color: rgba(255,100,100,0.5);
+    color: #ff8888;
+    box-shadow: 0 0 12px rgba(255,80,80,0.2);
+  }
+</style>
+</head>
+<body>
+
+<div id="edge-glow"></div>
+
+<div id="ui">
+  <div id="title">CUBE · TTT</div>
+  <div id="scores-wrap">
+    <div id="scores">
+      <div class="score-box blue"><div>BLUE</div><div class="score-val" id="score-blue">0</div></div>
+      <div id="turn-ind">—</div>
+      <div class="score-box red"><div>RED</div><div class="score-val" id="score-red">0</div></div>
+    </div>
+  </div>
+</div>
+
+<canvas id="c"></canvas>
+<div id="status-bar">Drag to rotate · Click a cell to play</div>
+
+<button id="opts-btn" onclick="toggleOpts()" title="Options">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+    <circle cx="12" cy="12" r="3"/>
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+  </svg>
+</button>
+
+<div id="opts-panel">
+  <span class="opt-title">Options</span>
+  <hr class="opt-divider">
+  <div class="opt-row">
+    <span class="opt-label">Hide Scores &amp; Turn</span>
+    <label class="toggle">
+      <input type="checkbox" id="toggle-hide-scores" onchange="toggleScores(this.checked)">
+      <div class="toggle-track"></div>
+      <div class="toggle-thumb"></div>
+    </label>
+  </div>
+  <hr class="opt-divider">
+  <div class="opt-row">
+    <span class="opt-label">Invert Rotation</span>
+    <label class="toggle">
+      <input type="checkbox" id="toggle-invert" onchange="invertRot = this.checked">
+      <div class="toggle-track"></div>
+      <div class="toggle-thumb"></div>
+    </label>
+  </div>
+  <hr class="opt-divider">
+  <button class="opt-reset-btn" onclick="restartGame(); toggleOpts()">Reset Game</button>
+</div>
+
+<div id="win-overlay">
+  <div id="win-title">—</div>
+  <div id="win-sub">WINS THE CUBE</div>
+  <div id="win-sub2"></div>
+  <button id="restart-btn" onclick="restartGame()">PLAY AGAIN</button>
+</div>
+
+<script>
+// =============================================================
+// CONSTANTS
+// =============================================================
+
+var COLOR = {
+  BLUE:          '#44aaff',
+  BLUE_RGB:      '68,170,255',
+  RED:           '#ff4444',
+  RED_RGB:       '255,68,68',
+  GRID_SHADOW:   'rgba(255,255,255,1)',
+  GRID_STROKE:   'rgba(255,255,255,0.75)',
+  ACTIVE_FILL_0: 'rgba(255,215,40,0.38)',
+  ACTIVE_FILL_1: 'rgba(255,215,40,0.1)',
+  ACTIVE_BORDER: 'rgba(255,215,40,0.95)',
+  ACTIVE_GLOW:   'rgba(255,215,40,0.85)',
+  IDLE_BORDER:   'rgba(55,70,105,0.55)',
+  CELL_EMPTY:    'rgba(255,255,255,0.07)',
+  CELL_TAKEN_1:  'rgba(68,170,255,0.14)',
+  CELL_TAKEN_2:  'rgba(255,68,68,0.14)',
+  CELL_HOVER_1:  'rgba(68,170,255,0.3)',
+  CELL_HOVER_2:  'rgba(255,68,68,0.3)',
+  WIN_TINT_1:    'rgba(68,170,255,0.4)',
+  WIN_TINT_2:    'rgba(255,68,68,0.4)',
+  WIN_BORDER_1:  'rgba(68,170,255,0.5)',
+  WIN_BORDER_2:  'rgba(255,68,68,0.5)',
+};
+
+var PLAYER_COLOR     = [null, COLOR.BLUE,       COLOR.RED      ];
+var PLAYER_RGB       = [null, COLOR.BLUE_RGB,    COLOR.RED_RGB  ];
+var PLAYER_CELL_BG   = [null, COLOR.CELL_TAKEN_1,COLOR.CELL_TAKEN_2];
+var PLAYER_HOVER_BG  = [null, COLOR.CELL_HOVER_1,COLOR.CELL_HOVER_2];
+var PLAYER_WIN_TINT  = [null, COLOR.WIN_TINT_1,  COLOR.WIN_TINT_2 ];
+var PLAYER_WIN_BORDER= [null, COLOR.WIN_BORDER_1, COLOR.WIN_BORDER_2];
+
+var FACE_NAMES = ['Front','Back','Left','Right','Top','Bottom'];
+
+var IDX_MAP     = [0,1,2,3,4,5,6,7,8];
+var MIRROR_COLS = [2,1,0,5,4,3,8,7,6];
+var MIRROR_ROWS = [6,7,8,3,4,5,0,1,2];
+
+var FACES = [
+  { n:[0,0,1],   v:[[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],     m:IDX_MAP     }, // 0 Front
+  { n:[0,0,-1],  v:[[1,-1,-1],[-1,-1,-1],[-1,1,-1],[1,1,-1]],  m:IDX_MAP     }, // 1 Back
+  { n:[-1,0,0],  v:[[-1,-1,1],[-1,-1,-1],[-1,1,-1],[-1,1,1]],  m:MIRROR_COLS }, // 2 Left
+  { n:[1,0,0],   v:[[1,-1,-1],[1,-1,1],[1,1,1],[1,1,-1]],       m:MIRROR_COLS }, // 3 Right
+  { n:[0,-1,0],  v:[[-1,-1,1],[1,-1,1],[1,-1,-1],[-1,-1,-1]],   m:MIRROR_ROWS }, // 4 Top
+  { n:[0,1,0],   v:[[-1,1,-1],[1,1,-1],[1,1,1],[-1,1,1]],       m:MIRROR_ROWS }, // 5 Bottom
+];
+
+var CUBE_CORNERS = [
+  [{f:0,c:0},{f:4,c:6},{f:2,c:2}],
+  [{f:0,c:2},{f:4,c:8},{f:3,c:0}],
+  [{f:0,c:6},{f:5,c:0},{f:2,c:8}],
+  [{f:0,c:8},{f:5,c:2},{f:3,c:6}],
+  [{f:1,c:2},{f:4,c:0},{f:2,c:0}],
+  [{f:1,c:0},{f:4,c:2},{f:3,c:2}],
+  [{f:1,c:8},{f:5,c:6},{f:2,c:6}],
+  [{f:1,c:6},{f:5,c:8},{f:3,c:8}],
+];
+var CUBE_EDGES = [
+  [{f:0,c:1},{f:4,c:7}], [{f:0,c:7},{f:5,c:1}],
+  [{f:0,c:3},{f:2,c:5}], [{f:0,c:5},{f:3,c:3}],
+  [{f:1,c:1},{f:4,c:1}], [{f:1,c:7},{f:5,c:7}],
+  [{f:1,c:5},{f:2,c:3}], [{f:1,c:3},{f:3,c:5}],
+  [{f:4,c:3},{f:2,c:1}], [{f:4,c:5},{f:3,c:1}],
+  [{f:5,c:3},{f:2,c:7}], [{f:5,c:5},{f:3,c:7}],
+];
+
+var CELL_LINKS = Array.from({length:6}, function() { return Array.from({length:9}, function() { return []; }); });
+(function() {
+  var allGroups = CUBE_CORNERS.concat(CUBE_EDGES);
+  allGroups.forEach(function(group) {
+    group.forEach(function(entry, i) {
+      var others = group.filter(function(_, j) { return j !== i; });
+      CELL_LINKS[entry.f][entry.c] = CELL_LINKS[entry.f][entry.c].concat(others);
+    });
+  });
+})();
+
+var CORNER_CELLS = new Set([0, 2, 6, 8]);
+var EDGE_CELLS   = new Set([1, 3, 5, 7]);
+var WIN_LINES    = [
+  [0,1,2],[3,4,5],[6,7,8],
+  [0,3,6],[1,4,7],[2,5,8],
+  [0,4,8],[2,4,6]
+];
+
+
+// =============================================================
+// QUATERNION MATH
+// =============================================================
+
+var Q = [1, 0, 0, 0];
+
+function qmul(a, b) {
+  return [
+    a[0]*b[0] - a[1]*b[1] - a[2]*b[2] - a[3]*b[3],
+    a[0]*b[1] + a[1]*b[0] + a[2]*b[3] - a[3]*b[2],
+    a[0]*b[2] - a[1]*b[3] + a[2]*b[0] + a[3]*b[1],
+    a[0]*b[3] + a[1]*b[2] - a[2]*b[1] + a[3]*b[0],
+  ];
+}
+
+function qnorm(q) {
+  var len = Math.sqrt(q[0]*q[0] + q[1]*q[1] + q[2]*q[2] + q[3]*q[3]);
+  return q.map(function(x) { return x / len; });
+}
+
+function axisAngleQ(ax, ay, az, angle) {
+  var half = angle / 2, s = Math.sin(half);
+  return qnorm([Math.cos(half), ax*s, ay*s, az*s]);
+}
+
+function qToMat(q) {
+  var w = q[0], x = q[1], y = q[2], z = q[3];
+  return [
+    1-2*(y*y+z*z), 2*(x*y-w*z),   2*(x*z+w*y),
+    2*(x*y+w*z),   1-2*(x*x+z*z), 2*(y*z-w*x),
+    2*(x*z-w*y),   2*(y*z+w*x),   1-2*(x*x+y*y),
+  ];
+}
+
+function mv(m, v) {
+  return [
+    m[0]*v[0] + m[1]*v[1] + m[2]*v[2],
+    m[3]*v[0] + m[4]*v[1] + m[5]*v[2],
+    m[6]*v[0] + m[7]*v[1] + m[8]*v[2],
+  ];
+}
+
+
+// =============================================================
+// PROJECTION & GEOMETRY HELPERS
+// =============================================================
+
+var canvas = document.getElementById('c');
+var ctx    = canvas.getContext('2d');
+var W = 0, H = 0;
+var FOV = 700; // perspective focal length
+
+function resize() {
+  W = canvas.width  = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  _faceCache = null;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// Project a 3D point to 2D canvas coordinates
+function proj(v) {
+  var z = v[2] + FOV;
+  return [v[0] / z * FOV + W / 2, v[1] / z * FOV + H / 2];
+}
+
+function cubeScale() { return Math.min(W, H) * 0.27; }
+
+// =============================================================
+// PERSPECTIVE-CORRECT INTERPOLATION
+//
+// The old bilerp() interpolated in 2D screen space, which makes
+// all cells appear the same size regardless of depth.
+//
+// The fix: interpolate in 3D space first, THEN project.
+// This naturally makes near corners of a face appear larger
+// and far corners appear smaller — correct perspective foreshortening.
+//
+// verts3d: array of 4 world-space [x,y,z] vectors [TL,TR,BR,BL]
+// u,v: parametric coords in [0..1]
+// =============================================================
+
+function bilerp3d(verts3d, u, v) {
+  // Bilinear interpolate in 3D world space
+  return [
+    verts3d[0][0]*(1-u)*(1-v) + verts3d[1][0]*u*(1-v) + verts3d[2][0]*u*v + verts3d[3][0]*(1-u)*v,
+    verts3d[0][1]*(1-u)*(1-v) + verts3d[1][1]*u*(1-v) + verts3d[2][1]*u*v + verts3d[3][1]*(1-u)*v,
+    verts3d[0][2]*(1-u)*(1-v) + verts3d[1][2]*u*(1-v) + verts3d[2][2]*u*v + verts3d[3][2]*(1-u)*v,
+  ];
+}
+
+// Project a 3D-interpolated point to screen
+function bilerp(verts3d, u, v) {
+  return proj(bilerp3d(verts3d, u, v));
+}
+
+// Point-in-polygon (ray casting)
+function pip(px, py, poly) {
+  var inside = false;
+  for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    var xi = poly[i][0], yi = poly[i][1], xj = poly[j][0], yj = poly[j][1];
+    if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi))
+      inside = !inside;
+  }
+  return inside;
+}
+
+
+// =============================================================
+// FACE CACHE
+// Now stores both projected 2D pts AND raw 3D vertices
+// so perspective-correct bilerp can use the 3D data.
+// =============================================================
+
+var _faceCache = null;
+
+function invalidateFaceCache() { _faceCache = null; }
+
+function buildFaceData() {
+  if (_faceCache) return _faceCache;
+  var m = qToMat(Q), s = cubeScale();
+  _faceCache = [];
+  for (var fi = 0; fi < FACES.length; fi++) {
+    var fd = FACES[fi];
+    var tn = mv(m, fd.n);
+    if (tn[2] >= -0.01) continue;
+
+    // Compute world-space (rotated + scaled) 3D vertices
+    var verts3d = fd.v.map(function(v) { return mv(m, v.map(function(x) { return x * s; })); });
+
+    // Project to 2D for polygon outline / hit testing / border drawing
+    var pts = verts3d.map(function(v) { return proj(v); });
+
+    var depth = verts3d.reduce(function(acc, v) { return acc + v[2]; }, 0) / 4;
+    _faceCache.push({ fi:fi, pts:pts, verts3d:verts3d, depth:depth, normalZ:-tn[2] });
+  }
+  return _faceCache;
+}
+
+
+// =============================================================
+// HIT TESTING
+// Uses 3D-correct bilerp for accurate cell boundaries
+// =============================================================
+
+function hitTest(mx, my) {
+  var fdata = buildFaceData().slice().sort(function(a, b) { return b.depth - a.depth; });
+
+  for (var i = 0; i < fdata.length; i++) {
+    var fi = fdata[i].fi, pts = fdata[i].pts, verts3d = fdata[i].verts3d;
+    if (!pip(mx, my, pts)) continue;
+
+    var cellMap = FACES[fi].m;
+    for (var vi = 0; vi < 9; vi++) {
+      var col = vi % 3, row = Math.floor(vi / 3);
+      // Use perspective-correct 3D→2D for cell corners
+      var tl = bilerp(verts3d, col/3,       row/3);
+      var tr = bilerp(verts3d, (col+1)/3,   row/3);
+      var br = bilerp(verts3d, (col+1)/3, (row+1)/3);
+      var bl = bilerp(verts3d, col/3,     (row+1)/3);
+      if (pip(mx, my, [tl, tr, br, bl])) return { face:fi, cell:cellMap[vi] };
+    }
+    return { face:fi, cell:-1 };
+  }
+  return { face:-1, cell:-1 };
+}
+
+
+// =============================================================
+// GAME STATE
+// =============================================================
+
+var G = null;
+
+function checkWin(board, player) {
+  return WIN_LINES.some(function(line) {
+    return line.every(function(i) { return board[i] === player; });
+  });
+}
+
+function newGame() {
+  G = {
+    boards:  Array.from({length:6}, function() { return new Array(9).fill(0); }),
+    faceWon: new Array(6).fill(0),
+    active:  new Set([4]),
+    player:  1,
+    score:   [0, 0, 0],
+    over:    false,
+    winner:  0,
+  };
+  Q = qnorm(qmul(axisAngleQ(1,0,0, 0.5), axisAngleQ(0,1,0, 0.75)));
+  invalidateFaceCache();
+}
+
+function doMove(face, cell) {
+  if (G.over || !G.active.has(face) || G.boards[face][cell] !== 0) return false;
+  var p = G.player;
+
+  G.boards[face][cell] = p;
+  CELL_LINKS[face][cell].forEach(function(fc) {
+    if (G.boards[fc.f][fc.c] === 0) G.boards[fc.f][fc.c] = p;
+  });
+
+  var affectedFaces = new Set([face].concat(CELL_LINKS[face][cell].map(function(x) { return x.f; })));
+  affectedFaces.forEach(function(af) {
+    if (G.faceWon[af] === 0 && checkWin(G.boards[af], p)) {
+      G.faceWon[af] = p;
+      G.score[p]++;
+    }
+  });
+
+  var nextFaces = (CORNER_CELLS.has(cell) || EDGE_CELLS.has(cell))
+    ? new Set(CELL_LINKS[face][cell].map(function(x) { return x.f; }))
+    : new Set([face]);
+
+  var playable = new Set([...nextFaces].filter(function(f) {
+    return G.boards[f].some(function(c) { return c === 0; });
+  }));
+
+  if (playable.size === 0) {
+    G.over   = true;
+    G.winner = G.score[1] > G.score[2] ? 1 : G.score[2] > G.score[1] ? 2 : 0;
+    G.active = new Set();
+  } else {
+    G.active = playable;
+    G.player = p === 1 ? 2 : 1;
+  }
+  return true;
+}
+
+
+// =============================================================
+// RENDERING
+// All bilerp() calls now use verts3d for perspective correction
+// =============================================================
+
+function render() {
+  invalidateFaceCache();
+  ctx.clearRect(0, 0, W, H);
+
+  var fdata = buildFaceData().slice().sort(function(a, b) { return b.depth - a.depth; });
+
+  for (var di = 0; di < fdata.length; di++) {
+    var fi       = fdata[di].fi;
+    var pts      = fdata[di].pts;
+    var verts3d  = fdata[di].verts3d;   // ← 3D verts for perspective-correct bilerp
+    var normalZ  = fdata[di].normalZ;
+    var board    = G.boards[fi];
+    var winner   = G.faceWon[fi];
+    var isActive = G.active.has(fi);
+
+    // Clip to face polygon
+    ctx.save();
+    ctx.beginPath();
+    for (var pi = 0; pi < pts.length; pi++) {
+      pi === 0 ? ctx.moveTo(pts[pi][0], pts[pi][1]) : ctx.lineTo(pts[pi][0], pts[pi][1]);
+    }
+    ctx.closePath();
+    ctx.clip();
+
+    // White base
+    ctx.fillStyle = 'rgba(255,255,255,1)';
+    ctx.fill();
+
+    // Active face golden glow
+    if (isActive) {
+      var cx = (pts[0][0]+pts[1][0]+pts[2][0]+pts[3][0]) / 4;
+      var cy = (pts[0][1]+pts[1][1]+pts[2][1]+pts[3][1]) / 4;
+      var gr = ctx.createRadialGradient(cx, cy, 0, cx, cy, cubeScale() * 1.3);
+      gr.addColorStop(0, COLOR.ACTIVE_FILL_0);
+      gr.addColorStop(1, COLOR.ACTIVE_FILL_1);
+      ctx.fillStyle = gr;
+      ctx.fill();
+    }
+
+    // Won face tint
+    if (winner) {
+      ctx.fillStyle = PLAYER_WIN_TINT[winner];
+      ctx.fill();
+    }
+
+    // Draw each of the 9 cells using perspective-correct corners
+    var cellMap = FACES[fi].m;
+    for (var vi = 0; vi < 9; vi++) {
+      var ci  = cellMap[vi];
+      var col = vi % 3, row = Math.floor(vi / 3);
+      var u0 = col/3, u1 = (col+1)/3, v0 = row/3, v1 = (row+1)/3;
+
+      // Perspective-correct 3D→2D for all four cell corners
+      var tl = bilerp(verts3d, u0, v0), tr = bilerp(verts3d, u1, v0);
+      var br = bilerp(verts3d, u1, v1), bl = bilerp(verts3d, u0, v1);
+      var val    = board[ci];
+      var isHov  = (hoverFace === fi && hoverCell === ci && isActive && val === 0 && !G.over);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(tl[0],tl[1]); ctx.lineTo(tr[0],tr[1]);
+      ctx.lineTo(br[0],br[1]); ctx.lineTo(bl[0],bl[1]);
+      ctx.closePath();
+
+      if      (isHov)  ctx.fillStyle = PLAYER_HOVER_BG[G.player];
+      else if (val)    ctx.fillStyle = PLAYER_CELL_BG[val];
+      else             ctx.fillStyle = COLOR.CELL_EMPTY;
+      ctx.fill();
+
+      if (!val && !isHov) {
+        ctx.shadowColor = COLOR.GRID_SHADOW;
+        ctx.shadowBlur  = 28;
+        ctx.strokeStyle = COLOR.GRID_STROKE;
+        ctx.lineWidth   = 1.2;
+        ctx.stroke();
+        ctx.shadowBlur  = 0;
+      }
+
+      if (val) {
+        var pc = PLAYER_COLOR[val];
+        ctx.strokeStyle = pc;
+        ctx.shadowColor = pc;
+        ctx.shadowBlur  = 16;
+        ctx.lineWidth   = 2.5;
+        ctx.lineCap     = 'round';
+
+        // Cell centre in 3D then projected (perspective-correct symbol placement)
+        var um = (u0 + u1) / 2, vm = (v0 + v1) / 2;
+
+        if (val === 1) {
+          // O — circle: sample 21 points around circumference in 3D
+          var r = 0.11 / 3;
+          ctx.beginPath();
+          for (var si = 0; si <= 20; si++) {
+            var ang = (si / 20) * Math.PI * 2;
+            var p = bilerp(verts3d, um + Math.cos(ang) * r, vm + Math.sin(ang) * r);
+            si === 0 ? ctx.moveTo(p[0], p[1]) : ctx.lineTo(p[0], p[1]);
+          }
+          ctx.closePath();
+          ctx.stroke();
+        } else {
+          // X — two diagonals in 3D
+          var d = 0.1 / 3;
+          var a1 = bilerp(verts3d, um-d, vm-d), b1 = bilerp(verts3d, um+d, vm+d);
+          var a2 = bilerp(verts3d, um+d, vm-d), b2 = bilerp(verts3d, um-d, vm+d);
+          ctx.beginPath();
+          ctx.moveTo(a1[0],a1[1]); ctx.lineTo(b1[0],b1[1]);
+          ctx.moveTo(a2[0],a2[1]); ctx.lineTo(b2[0],b2[1]);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    // Grid lines (perspective-correct)
+    ctx.beginPath();
+    for (var gi = 1; gi < 3; gi++) {
+      var ga, gb;
+      ga = bilerp(verts3d, gi/3, 0); gb = bilerp(verts3d, gi/3, 1);
+      ctx.moveTo(ga[0],ga[1]); ctx.lineTo(gb[0],gb[1]);
+      ga = bilerp(verts3d, 0, gi/3); gb = bilerp(verts3d, 1, gi/3);
+      ctx.moveTo(ga[0],ga[1]); ctx.lineTo(gb[0],gb[1]);
+    }
+    ctx.strokeStyle = 'rgba(0,0,0,' + (0.5 + normalZ * 0.35) + ')';
+    ctx.lineWidth   = 1.8;
+    ctx.stroke();
+
+    ctx.restore(); // end face clip
+
+    // Win line (outside clip)
+    if (winner) {
+      var invMap = new Array(9);
+      FACES[fi].m.forEach(function(boardIdx, visIdx) { invMap[boardIdx] = visIdx; });
+
+      for (var wli = 0; wli < WIN_LINES.length; wli++) {
+        var line = WIN_LINES[wli];
+        if (!line.every(function(i) { return board[i] === winner; })) continue;
+
+        var wpts = line.map(function(boardIdx) {
+          var visIdx = invMap[boardIdx];
+          return bilerp(verts3d, (visIdx%3 + 0.5)/3, (Math.floor(visIdx/3) + 0.5)/3);
+        });
+        ctx.save();
+        ctx.strokeStyle = PLAYER_COLOR[winner];
+        ctx.shadowColor = PLAYER_COLOR[winner];
+        ctx.shadowBlur  = 28;
+        ctx.lineWidth   = 3.5;
+        ctx.lineCap     = 'round';
+        ctx.beginPath();
+        ctx.moveTo(wpts[0][0], wpts[0][1]);
+        ctx.lineTo(wpts[2][0], wpts[2][1]);
+        ctx.stroke();
+        ctx.restore();
+        break;
+      }
+    }
+
+    // Face border
+    ctx.save();
+    ctx.beginPath();
+    for (var bp = 0; bp < pts.length; bp++) {
+      bp === 0 ? ctx.moveTo(pts[bp][0], pts[bp][1]) : ctx.lineTo(pts[bp][0], pts[bp][1]);
+    }
+    ctx.closePath();
+
+    if (isActive) {
+      ctx.strokeStyle = COLOR.ACTIVE_BORDER;
+      ctx.shadowColor = COLOR.ACTIVE_GLOW;
+      ctx.shadowBlur  = 32;
+      ctx.lineWidth   = 3;
+    } else if (winner) {
+      ctx.strokeStyle = PLAYER_WIN_BORDER[winner];
+      ctx.shadowColor = PLAYER_WIN_BORDER[winner];
+      ctx.shadowBlur  = 14;
+      ctx.lineWidth   = 1.8;
+    } else {
+      ctx.strokeStyle = COLOR.IDLE_BORDER;
+      ctx.lineWidth   = 1;
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  requestAnimationFrame(render);
+}
+
+
+// =============================================================
+// INPUT HANDLING
+// =============================================================
+
+var invertRot   = false;
+var pointerDown = false;
+var moved       = false;
+var px0 = 0, py0 = 0, lx = 0, ly = 0;
+var hoverFace = -1, hoverCell = -1;
+
+function onPointerDown(cx, cy) {
+  pointerDown = true;
+  moved = false;
+  px0 = lx = cx;
+  py0 = ly = cy;
+}
+
+function onPointerMove(cx, cy) {
+  if (!pointerDown) return;
+  if (Math.abs(cx - px0) > 4 || Math.abs(cy - py0) > 4) moved = true;
+
+  var dir = invertRot ? -1 : 1;
+  var dx  = (lx - cx) * 0.012;
+  var dy  = (cy - ly) * 0.012;
+  Q = qnorm(qmul(axisAngleQ(0,1,0, dx*dir), qmul(axisAngleQ(1,0,0, dy*dir), Q)));
+  invalidateFaceCache();
+
+  lx = cx; ly = cy;
+}
+
+function onPointerUp(cx, cy) {
+  if (!moved) handleClick(cx, cy);
+  pointerDown = false;
+  canvas.classList.remove('dragging');
+}
+
+canvas.addEventListener('mousedown', function(e) { onPointerDown(e.clientX, e.clientY); canvas.classList.add('dragging'); });
+window.addEventListener('mousemove', function(e) { onPointerMove(e.clientX, e.clientY); });
+window.addEventListener('mouseup',   function(e) { onPointerUp(e.clientX, e.clientY); });
+
+canvas.addEventListener('touchstart', function(e) { var t = e.touches[0]; onPointerDown(t.clientX, t.clientY); e.preventDefault(); }, {passive:false});
+canvas.addEventListener('touchmove',  function(e) { var t = e.touches[0]; onPointerMove(t.clientX, t.clientY); e.preventDefault(); }, {passive:false});
+canvas.addEventListener('touchend',   function(e) { var t = e.changedTouches[0]; onPointerUp(t.clientX, t.clientY); });
+
+canvas.addEventListener('mousemove', function(e) {
+  if (!pointerDown) {
+    var r = hitTest(e.clientX, e.clientY);
+    hoverFace = r.face;
+    hoverCell = r.cell;
+  }
+});
+
+function handleClick(mx, my) {
+  if (G.over) return;
+  var r = hitTest(mx, my);
+  if (r.face < 0 || r.cell < 0) return;
+  if (!G.active.has(r.face)) { setStatus('⚠ Play on a highlighted face', 1500); return; }
+  if (G.boards[r.face][r.cell] !== 0) { setStatus('⚠ Cell already taken', 1500); return; }
+  doMove(r.face, r.cell);
+  updateUI();
+  if (G.over) showWin();
+}
+
+
+// =============================================================
+// UI HELPERS
+// =============================================================
+
+var statusTimer = null;
+
+function setStatus(msg, duration) {
+  document.getElementById('status-bar').textContent = msg;
+  if (statusTimer) clearTimeout(statusTimer);
+  statusTimer = null;
+  if (duration) {
+    statusTimer = setTimeout(function() {
+      if (G && !G.over) setStatus('Drag to rotate · Click a cell to play');
+    }, duration);
+  }
+}
+
+function updateUI() {
+  if (!G || G.over) return;
+  var p    = G.player;
+  var name = p === 1 ? 'BLUE' : 'RED';
+  var col  = PLAYER_COLOR[p];
+  var rgb  = PLAYER_RGB[p];
+
+  var ti = document.getElementById('turn-ind');
+  ti.textContent  = name + "'S TURN";
+  ti.style.borderColor = col;
+  ti.style.color       = col;
+  ti.style.background  = 'rgba(' + rgb + ',0.07)';
+
+  document.getElementById('score-blue').textContent = G.score[1];
+  document.getElementById('score-red').textContent  = G.score[2];
+
+  document.getElementById('edge-glow').style.boxShadow =
+    'inset 0 0 140px rgba(' + rgb + ',0.38), inset 0 0 70px rgba(' + rgb + ',0.25)';
+
+  setStatus('Play on: ' + [...G.active].map(function(f) { return FACE_NAMES[f]; }).join(', '));
+}
+
+function showWin() {
+  document.getElementById('score-blue').textContent = G.score[1];
+  document.getElementById('score-red').textContent  = G.score[2];
+
+  var title = document.getElementById('win-title');
+  if (G.winner === 0) {
+    title.textContent = 'TIE';
+    title.style.color = '#fff';
+  } else {
+    title.textContent  = G.winner === 1 ? 'BLUE' : 'RED';
+    title.style.color  = PLAYER_COLOR[G.winner];
+    var rgb = PLAYER_RGB[G.winner];
+    document.getElementById('edge-glow').style.boxShadow =
+      'inset 0 0 180px rgba(' + rgb + ',0.38), inset 0 0 80px rgba(' + rgb + ',0.28)';
+  }
+  document.getElementById('win-sub2').textContent = 'Blue ' + G.score[1] + ' – Red ' + G.score[2];
+  document.getElementById('win-overlay').classList.add('show');
+}
+
+function restartGame() {
+  newGame();
+  document.getElementById('win-overlay').classList.remove('show');
+  updateUI();
+}
+
+function toggleScores(hide) {
+  document.getElementById('scores').style.visibility = hide ? 'hidden' : 'visible';
+}
+
+function toggleOpts() {
+  document.getElementById('opts-panel').classList.toggle('open');
+}
+
+document.addEventListener('click', function(e) {
+  var panel = document.getElementById('opts-panel');
+  var btn   = document.getElementById('opts-btn');
+  if (panel.classList.contains('open') && !panel.contains(e.target) && !btn.contains(e.target)) {
+    panel.classList.remove('open');
+  }
+});
+
+
+// =============================================================
+// BOOT
+// =============================================================
+
+newGame();
+updateUI();
+render();
+</script>
+</body>
+</html>
